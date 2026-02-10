@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}CI-MAS — Rote Signale Alert{% endblock %}
+
+{% block content %}
+<!-- Alert Header -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
+    <tr>
+        <td style="border-left: 4px solid #E53935; padding: 12px 16px; background-color: #ffebee; border-radius: 0 4px 4px 0;">
+            <span style="font-size: 20px; font-weight: 700; color: #c62828;">NEUE ROTE SIGNALE</span>
+            <span style="display: block; font-size: 14px; color: #e53935; margin-top: 4px;">{{ count }} kritische{{ 's' if count != 1 else '' }} Signal{{ 'e' if count != 1 else '' }} erkannt &mdash; {{ date }}</span>
+        </td>
+    </tr>
+</table>
+
+<!-- Signals -->
+{% for signal in signals %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 16px; border: 1px solid #e9ecef; border-radius: 6px; overflow: hidden;">
+    <tr>
+        <td style="border-left: 4px solid #E53935; padding: 16px 20px;">
+            <!-- Title -->
+            <p style="margin: 0 0 8px 0; font-size: 16px; font-weight: 600; color: #212529;">
+                {{ signal.title }}
+            </p>
+
+            <!-- Badges -->
+            <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom: 10px;">
+                <tr>
+                    {% if signal.competitor_name %}
+                    <td style="padding-right: 8px;">
+                        <span style="display: inline-block; padding: 2px 10px; background-color: #e3f2fd; color: #1565c0; font-size: 12px; font-weight: 600; border-radius: 12px;">
+                            {{ signal.competitor_name }}
+                        </span>
+                    </td>
+                    {% endif %}
+                    {% if signal.category %}
+                    <td>
+                        <span style="display: inline-block; padding: 2px 10px; background-color: #f3e5f5; color: #7b1fa2; font-size: 12px; font-weight: 600; border-radius: 12px;">
+                            {{ signal.category }}
+                        </span>
+                    </td>
+                    {% endif %}
+                </tr>
+            </table>
+
+            <!-- Summary -->
+            {% if signal.summary %}
+            <p style="margin: 0 0 12px 0; font-size: 14px; color: #495057; line-height: 1.5;">
+                {{ signal.summary }}
+            </p>
+            {% endif %}
+
+            <!-- Sources -->
+            {% if signal.source_urls %}
+            <p style="margin: 0 0 4px 0; font-size: 12px; color: #868e96; font-weight: 600;">Quellen:</p>
+            {% for url in signal.source_urls[:3] %}
+            <p style="margin: 0 0 2px 0;">
+                <a href="{{ url }}" style="font-size: 12px; color: #1976d2; text-decoration: none;">{{ url | truncate(60) }}</a>
+            </p>
+            {% endfor %}
+            {% endif %}
+
+            <!-- Confidence -->
+            {% if signal.confidence_score %}
+            <p style="margin: 8px 0 0 0; font-size: 11px; color: #adb5bd;">
+                Konfidenz: {{ (signal.confidence_score * 100) | round(0) | int }}%
+            </p>
+            {% endif %}
+        </td>
+    </tr>
+</table>
+{% endfor %}
+
+<!-- CTA -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top: 24px;">
+    <tr>
+        <td align="center">
+            <table role="presentation" cellpadding="0" cellspacing="0">
+                <tr>
+                    <td style="background-color: #003366; border-radius: 6px;">
+                        <a href="#" style="display: inline-block; padding: 12px 32px; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none;">
+                            Direkt in CI-MAS &ouml;ffnen
+                        </a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+{% endblock %}

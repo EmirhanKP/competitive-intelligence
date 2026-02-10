@@ -1,0 +1,100 @@
+<UserControl x:Class="CI_MAS.Desktop.Views.AuditLogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="clr-namespace:CI_MAS.Desktop.Converters">
+    <UserControl.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVis"/>
+        <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis"/>
+    </UserControl.Resources>
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <TextBlock Text="Audit Log" Style="{StaticResource PageTitleStyle}"/>
+            <TextBlock Text="Chronologisches Protokoll aller Systemänderungen"
+                       Style="{StaticResource PageSubtitleStyle}"/>
+        </StackPanel>
+
+        <!-- Filters -->
+        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="16" Margin="0,0,0,16">
+            <WrapPanel>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Aktion" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                    <ComboBox Width="180" SelectedItem="{Binding SelectedAction}"
+                              ItemsSource="{Binding ActionTypes}"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Von" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                    <DatePicker SelectedDate="{Binding DateFrom}" Width="140"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Bis" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                    <DatePicker SelectedDate="{Binding DateTo}" Width="140"/>
+                </StackPanel>
+                <Button Content="&#xE72C;" FontFamily="Segoe MDL2 Assets"
+                        Style="{StaticResource SecondaryButtonStyle}" Width="36" Height="36"
+                        Command="{Binding LoadAuditLogCommand}"
+                        VerticalAlignment="Bottom" ToolTip="Filter anwenden"/>
+            </WrapPanel>
+        </Border>
+
+        <!-- Loading -->
+        <Border Grid.Row="2" Background="#80FFFFFF" CornerRadius="8"
+                Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" Panel.ZIndex="10">
+            <ProgressBar IsIndeterminate="True" Width="160" Height="4"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+
+        <!-- Log Table -->
+        <DataGrid Grid.Row="2" ItemsSource="{Binding AuditEntries}"
+                  AutoGenerateColumns="False" IsReadOnly="True"
+                  BorderThickness="1" BorderBrush="#E9ECEF"
+                  GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="#F1F3F5"
+                  RowHeight="44" HeadersVisibility="Column"
+                  Background="White" CanUserReorderColumns="False"
+                  CanUserResizeRows="False"
+                  Visibility="{Binding IsLoading, Converter={StaticResource InverseBoolToVis}}">
+            <DataGrid.ColumnHeaderStyle>
+                <Style TargetType="DataGridColumnHeader">
+                    <Setter Property="Background" Value="#F8F9FA"/>
+                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                    <Setter Property="FontSize" Value="12"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                    <Setter Property="Padding" Value="12,8"/>
+                    <Setter Property="BorderBrush" Value="#E9ECEF"/>
+                    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                </Style>
+            </DataGrid.ColumnHeaderStyle>
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Zeitpunkt" Binding="{Binding Timestamp, StringFormat='{}{0:dd.MM.yyyy HH:mm}'}" Width="160"/>
+                <DataGridTextColumn Header="Benutzer" Binding="{Binding UserName}" Width="180"/>
+                <DataGridTextColumn Header="Aktion" Binding="{Binding Action}" Width="180"/>
+                <DataGridTextColumn Header="Objekt" Binding="{Binding EntityType}" Width="100"/>
+                <DataGridTextColumn Header="Details" Binding="{Binding ChangeDescription}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Pagination -->
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+            <Button Content="&#xE76B;" FontFamily="Segoe MDL2 Assets"
+                    Style="{StaticResource SecondaryButtonStyle}" Width="36" Height="36"
+                    Command="{Binding PreviousPageCommand}"/>
+            <TextBlock VerticalAlignment="Center" Margin="12,0" FontSize="13"
+                       Foreground="{StaticResource TextSecondaryBrush}">
+                <Run Text="Seite"/>
+                <Run Text="{Binding CurrentPage}"/>
+            </TextBlock>
+            <Button Content="&#xE76C;" FontFamily="Segoe MDL2 Assets"
+                    Style="{StaticResource SecondaryButtonStyle}" Width="36" Height="36"
+                    Command="{Binding NextPageCommand}"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

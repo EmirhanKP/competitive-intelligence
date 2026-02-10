@@ -1,0 +1,171 @@
+# CI-MAS Desktop App CI/CD Pipeline
+# Builds, tests, and packages the WPF desktop application
+
+name: Desktop CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/desktop/**'
+      - 'tests/desktop/**'
+      - '.github/workflows/desktop-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/desktop/**'
+      - 'tests/desktop/**'
+      - '.github/workflows/desktop-ci.yml'
+
+env:
+  DOTNET_VERSION: '8.0.x'
+  SOLUTION_PATH: 'src/desktop'
+  TEST_PROJECT_PATH: 'tests/desktop'
+
+permissions:
+  contents: read
+
+jobs:
+  # ===========================================================================
+  # Build & Test — Restore, build, and run xUnit tests
+  # ===========================================================================
+  build-and-test:
+    name: Build & Test (.NET 8)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore NuGet packages
+        run: dotnet restore ${{ env.SOLUTION_PATH }}
+
+      - name: Check formatting
+        run: dotnet format ${{ env.SOLUTION_PATH }} --verify-no-changes --verbosity diagnostic
+
+      - name: Build solution (Release)
+        run: dotnet build ${{ env.SOLUTION_PATH }} --configuration Release --no-restore
+
+      - name: Run xUnit tests
+        run: |
+          dotnet test ${{ env.TEST_PROJECT_PATH }} `
+            --configuration Release `
+            --no-build `
+            --verbosity normal `
+            --logger "trx;LogFileName=test-results.trx" `
+            --collect:"XPlat Code Coverage" `
+            --results-directory ./test-results
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-test-results
+          path: ./test-results
+          retention-days: 30
+
+  # ===========================================================================
+  # Package MSIX — Build MSIX package for distribution (main branch only)
+  # ===========================================================================
+  package-msix:
+    name: Package MSIX
+    runs-on: windows-latest
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore NuGet packages
+        run: dotnet restore ${{ env.SOLUTION_PATH }}
+
+      - name: Build for MSIX packaging
+        run: |
+          dotnet publish ${{ env.SOLUTION_PATH }} `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            --output ./publish
+
+      - name: Decode code signing certificate
+        if: env.CODE_SIGNING_CERT != ''
+        env:
+          CODE_SIGNING_CERT: ${{ secrets.CODE_SIGNING_CERT_BASE64 }}
+        run: |
+          $certBytes = [Convert]::FromBase64String($env:CODE_SIGNING_CERT)
+          [IO.File]::WriteAllBytes("${{ runner.temp }}\cert.pfx", $certBytes)
+
+      - name: Create MSIX package
+        run: |
+          # Build the MSIX package via dotnet publish with MSIX packaging
+          dotnet publish ${{ env.SOLUTION_PATH }} `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            -p:GenerateAppxPackageOnBuild=true `
+            -p:AppxPackageDir=./msix-output/ `
+            -p:AppxBundle=Never `
+            -p:AppxPackageSigningEnabled=false
+
+      - name: Sign MSIX package
+        if: env.CODE_SIGNING_CERT != ''
+        env:
+          CODE_SIGNING_CERT: ${{ secrets.CODE_SIGNING_CERT_BASE64 }}
+          CODE_SIGNING_PASSWORD: ${{ secrets.CODE_SIGNING_PASSWORD }}
+        run: |
+          # Find the MSIX file
+          $msixFile = Get-ChildItem -Path ./msix-output -Filter *.msix -Recurse | Select-Object -First 1
+          if ($msixFile) {
+            & "C:\Program Files (x86)\Windows Kits\10\bin\10.0.22621.0\x64\signtool.exe" sign `
+              /f "${{ runner.temp }}\cert.pfx" `
+              /p "$env:CODE_SIGNING_PASSWORD" `
+              /fd SHA256 `
+              /tr http://timestamp.digicert.com `
+              /td SHA256 `
+              $msixFile.FullName
+          }
+
+      - name: Upload MSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cimas-desktop-msix
+          path: ./msix-output/*.msix
+          retention-days: 90
+
+      - name: Upload MSIX to Azure Blob Storage
+        if: success()
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Push MSIX to Blob Storage
+        if: success()
+        run: |
+          $msixFile = Get-ChildItem -Path ./msix-output -Filter *.msix -Recurse | Select-Object -First 1
+          if ($msixFile) {
+            az storage blob upload `
+              --account-name ${{ vars.STORAGE_ACCOUNT_NAME }} `
+              --container-name updates `
+              --name "cimas-desktop-latest.msix" `
+              --file $msixFile.FullName `
+              --overwrite true `
+              --auth-mode login
+          }
+
+      - name: Cleanup certificate
+        if: always()
+        run: |
+          if (Test-Path "${{ runner.temp }}\cert.pfx") {
+            Remove-Item "${{ runner.temp }}\cert.pfx" -Force
+          }

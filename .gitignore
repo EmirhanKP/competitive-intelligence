@@ -1,0 +1,93 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+*.whl
+.venv/
+venv/
+env/
+.Python
+
+# ===== C# / .NET =====
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.nupkg
+*.snupkg
+project.lock.json
+*.nuget.props
+*.nuget.targets
+.vs/
+
+# ===== MSIX =====
+AppPackages/
+BundleArtifacts/
+*.msix
+*.msixbundle
+*.appx
+*.appxbundle
+*.appxupload
+
+# ===== IDE =====
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+
+# ===== Environment & Secrets =====
+.env
+.env.local
+.env.production
+*.pem
+*.key
+*.cert
+credentials.json
+secrets.json
+local.settings.json
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# ===== Docker =====
+docker-compose.override.yml
+
+# ===== Azure =====
+.azure/
+
+# ===== Testing =====
+.coverage
+htmlcov/
+.pytest_cache/
+TestResults/
+coverage/
+*.trx
+
+# ===== Alembic =====
+# Don't ignore migrations — they are versioned
+# alembic/versions/ is tracked
+
+# ===== Misc =====
+*.log
+*.tmp
+*.bak
+*.orig

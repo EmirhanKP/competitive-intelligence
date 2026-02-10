@@ -1,0 +1,200 @@
+# CI-MAS Infrastructure Deployment Pipeline
+# Validates and deploys Bicep templates to Azure
+
+name: Infrastructure Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+        default: 'dev'
+      action:
+        description: 'Deployment action'
+        required: true
+        type: choice
+        options:
+          - validate
+          - what-if
+          - deploy
+        default: 'what-if'
+  push:
+    branches: [main]
+    paths:
+      - 'src/infra/**'
+      - '.github/workflows/infra-deploy.yml'
+
+env:
+  BICEP_PATH: 'src/infra/main.bicep'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  # ===========================================================================
+  # Validate — Syntax and schema validation of Bicep templates
+  # ===========================================================================
+  validate:
+    name: Validate Bicep
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install Bicep CLI
+        run: az bicep install
+
+      - name: Bicep build (syntax check)
+        run: az bicep build --file ${{ env.BICEP_PATH }}
+
+      - name: Validate deployment (dev)
+        if: inputs.environment == 'dev' || inputs.environment == ''
+        env:
+          POSTGRES_ADMIN_LOGIN: validation_user
+          POSTGRES_ADMIN_PASSWORD: ValidationP@ss123!
+          BRAVE_SEARCH_API_KEY: validation_key
+          AI_FOUNDRY_ENDPOINT: https://validation.endpoint
+          AI_FOUNDRY_API_KEY: validation_key
+        run: |
+          az deployment group validate \
+            --resource-group rg-cimas-dev \
+            --template-file ${{ env.BICEP_PATH }} \
+            --parameters src/infra/parameters/dev.bicepparam
+
+      - name: Validate deployment (prod)
+        if: inputs.environment == 'prod'
+        env:
+          POSTGRES_ADMIN_LOGIN: validation_user
+          POSTGRES_ADMIN_PASSWORD: ValidationP@ss123!
+          BRAVE_SEARCH_API_KEY: validation_key
+          AI_FOUNDRY_ENDPOINT: https://validation.endpoint
+          AI_FOUNDRY_API_KEY: validation_key
+        run: |
+          az deployment group validate \
+            --resource-group rg-cimas-prod \
+            --template-file ${{ env.BICEP_PATH }} \
+            --parameters src/infra/parameters/prod.bicepparam
+
+  # ===========================================================================
+  # What-If — Preview changes before deployment
+  # ===========================================================================
+  what-if:
+    name: What-If Analysis
+    runs-on: ubuntu-latest
+    needs: validate
+    if: inputs.action == 'what-if' || inputs.action == 'deploy' || github.event_name == 'push'
+    environment: ${{ inputs.environment || 'dev' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Determine environment
+        id: env
+        run: |
+          ENV="${{ inputs.environment || 'dev' }}"
+          echo "name=${ENV}" >> "$GITHUB_OUTPUT"
+          echo "resource_group=rg-cimas-${ENV}" >> "$GITHUB_OUTPUT"
+          echo "param_file=src/infra/parameters/${ENV}.bicepparam" >> "$GITHUB_OUTPUT"
+
+      - name: What-If deployment
+        env:
+          POSTGRES_ADMIN_LOGIN: ${{ secrets.POSTGRES_ADMIN_LOGIN }}
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          AI_FOUNDRY_ENDPOINT: ${{ secrets.AI_FOUNDRY_ENDPOINT }}
+          AI_FOUNDRY_API_KEY: ${{ secrets.AI_FOUNDRY_API_KEY }}
+        run: |
+          az deployment group what-if \
+            --resource-group ${{ steps.env.outputs.resource_group }} \
+            --template-file ${{ env.BICEP_PATH }} \
+            --parameters ${{ steps.env.outputs.param_file }}
+
+  # ===========================================================================
+  # Deploy — Actual deployment (manual trigger only, requires approval for prod)
+  # ===========================================================================
+  deploy:
+    name: Deploy Infrastructure
+    runs-on: ubuntu-latest
+    needs: what-if
+    if: inputs.action == 'deploy'
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Determine environment
+        id: env
+        run: |
+          ENV="${{ inputs.environment }}"
+          echo "name=${ENV}" >> "$GITHUB_OUTPUT"
+          echo "resource_group=rg-cimas-${ENV}" >> "$GITHUB_OUTPUT"
+          echo "param_file=src/infra/parameters/${ENV}.bicepparam" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure resource group exists
+        run: |
+          az group create \
+            --name ${{ steps.env.outputs.resource_group }} \
+            --location westeurope \
+            --tags project=CI-MAS environment=${{ steps.env.outputs.name }} managedBy=bicep
+
+      - name: Deploy Bicep template
+        id: deploy
+        env:
+          POSTGRES_ADMIN_LOGIN: ${{ secrets.POSTGRES_ADMIN_LOGIN }}
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          AI_FOUNDRY_ENDPOINT: ${{ secrets.AI_FOUNDRY_ENDPOINT }}
+          AI_FOUNDRY_API_KEY: ${{ secrets.AI_FOUNDRY_API_KEY }}
+        run: |
+          RESULT=$(az deployment group create \
+            --resource-group ${{ steps.env.outputs.resource_group }} \
+            --template-file ${{ env.BICEP_PATH }} \
+            --parameters ${{ steps.env.outputs.param_file }} \
+            --name "deploy-$(date +'%Y%m%d-%H%M%S')" \
+            --query "properties.outputs" \
+            --output json)
+
+          echo "deployment_outputs=${RESULT}" >> "$GITHUB_OUTPUT"
+          echo "## Deployment Outputs" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "${RESULT}" | jq '.' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify deployment
+        run: |
+          echo "Verifying deployment to ${{ steps.env.outputs.resource_group }}..."
+          az deployment group show \
+            --resource-group ${{ steps.env.outputs.resource_group }} \
+            --name "$(az deployment group list \
+              --resource-group ${{ steps.env.outputs.resource_group }} \
+              --query '[0].name' \
+              --output tsv)" \
+            --query "properties.provisioningState" \
+            --output tsv

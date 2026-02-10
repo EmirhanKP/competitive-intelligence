@@ -1,0 +1,57 @@
+<UserControl x:Class="CI_MAS.Desktop.Views.LoginView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="clr-namespace:CI_MAS.Desktop.Converters">
+    <UserControl.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVis"/>
+        <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis"/>
+    </UserControl.Resources>
+
+    <Grid Background="{StaticResource BackgroundBrush}">
+        <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="White" CornerRadius="12" Padding="48"
+                Width="420" Effect="{StaticResource CardShadow}">
+            <StackPanel>
+                <!-- Logo -->
+                <TextBlock Text="CI-MAS"
+                           FontSize="32" FontWeight="Bold"
+                           Foreground="{StaticResource PrimaryBrush}"
+                           HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                <TextBlock Text="Competitive Intelligence"
+                           FontSize="14" Foreground="{StaticResource TextSecondaryBrush}"
+                           HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                <TextBlock Text="thyssenkrupp Automotive"
+                           FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
+                           HorizontalAlignment="Center" Margin="0,0,0,32"/>
+
+                <!-- Error Message -->
+                <Border Background="#FFEBEE" CornerRadius="6" Padding="12" Margin="0,0,0,16"
+                        Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding ErrorMessage}"
+                               Foreground="#C62828" FontSize="13"
+                               TextWrapping="Wrap"/>
+                </Border>
+
+                <!-- Login Button -->
+                <Button Command="{Binding LoginCommand}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Height="44" FontSize="15"
+                        Visibility="{Binding IsLoading, Converter={StaticResource InverseBoolToVis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets"
+                                   FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Mit Microsoft anmelden" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- Loading -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                            Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
+                    <ProgressBar IsIndeterminate="True" Width="120" Height="4" Margin="0,0,12,0"/>
+                    <TextBlock Text="Anmeldung..." FontSize="13"
+                               Foreground="{StaticResource TextSecondaryBrush}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

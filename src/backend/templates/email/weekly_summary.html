@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}CI-MAS — Weekly Report KW{{ week }}/{{ year }}{% endblock %}
+
+{% block content %}
+<!-- Week Header -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
+    <tr>
+        <td style="border-left: 4px solid #003366; padding: 12px 16px; background-color: #e8eef4; border-radius: 0 4px 4px 0;">
+            <span style="font-size: 20px; font-weight: 700; color: #003366;">Weekly Report</span>
+            <span style="display: block; font-size: 14px; color: #546e7a; margin-top: 4px;">KW{{ week }}/{{ year }}{% if report.date_range %} &mdash; {{ report.date_range }}{% endif %}</span>
+        </td>
+    </tr>
+</table>
+
+<!-- Executive Summary -->
+{% if report.executive_summary %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
+    <tr>
+        <td style="padding: 16px 20px; background-color: #f8f9fa; border-radius: 6px;">
+            <p style="margin: 0 0 8px 0; font-size: 14px; font-weight: 700; color: #003366;">Executive Summary</p>
+            {% for point in report.executive_summary %}
+            <p style="margin: 0 0 6px 0; font-size: 14px; color: #495057; line-height: 1.5; padding-left: 12px;">
+                &bull; {{ point }}
+            </p>
+            {% endfor %}
+        </td>
+    </tr>
+</table>
+{% endif %}
+
+<!-- Signal Dashboard -->
+{% if report.competitor_stats %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
+    <tr>
+        <td>
+            <p style="margin: 0 0 12px 0; font-size: 14px; font-weight: 700; color: #003366;">Signal-&Uuml;bersicht nach Wettbewerber</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #dee2e6; border-radius: 6px; overflow: hidden;">
+                <!-- Table Header -->
+                <tr style="background-color: #003366;">
+                    <td style="padding: 8px 12px; font-size: 12px; font-weight: 600; color: #ffffff; border-right: 1px solid #1a4d80;">Wettbewerber</td>
+                    <td style="padding: 8px 12px; font-size: 12px; font-weight: 600; color: #ffffff; text-align: center; border-right: 1px solid #1a4d80; width: 50px;">Rot</td>
+                    <td style="padding: 8px 12px; font-size: 12px; font-weight: 600; color: #ffffff; text-align: center; border-right: 1px solid #1a4d80; width: 50px;">Gelb</td>
+                    <td style="padding: 8px 12px; font-size: 12px; font-weight: 600; color: #ffffff; text-align: center; border-right: 1px solid #1a4d80; width: 50px;">Gr&uuml;n</td>
+                    <td style="padding: 8px 12px; font-size: 12px; font-weight: 600; color: #ffffff; text-align: center; width: 50px;">Gesamt</td>
+                </tr>
+                <!-- Table Rows -->
+                {% for stat in report.competitor_stats %}
+                <tr style="background-color: {{ '#ffffff' if loop.index is odd else '#f8f9fa' }};">
+                    <td style="padding: 8px 12px; font-size: 13px; color: #212529; font-weight: 500; border-right: 1px solid #e9ecef;">{{ stat.name }}</td>
+                    <td style="padding: 8px 12px; font-size: 13px; color: #E53935; text-align: center; font-weight: 600; border-right: 1px solid #e9ecef;">{{ stat.red or 0 }}</td>
+                    <td style="padding: 8px 12px; font-size: 13px; color: #F9A825; text-align: center; font-weight: 600; border-right: 1px solid #e9ecef;">{{ stat.yellow or 0 }}</td>
+                    <td style="padding: 8px 12px; font-size: 13px; color: #43A047; text-align: center; font-weight: 600; border-right: 1px solid #e9ecef;">{{ stat.green or 0 }}</td>
+                    <td style="padding: 8px 12px; font-size: 13px; color: #212529; text-align: center; font-weight: 600;">{{ stat.total or 0 }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+        </td>
+    </tr>
+</table>
+{% endif %}
+
+<!-- Top Notable Signals -->
+{% if report.notable_signals %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
+    <tr>
+        <td>
+            <p style="margin: 0 0 12px 0; font-size: 14px; font-weight: 700; color: #003366;">Top {{ report.notable_signals | length }} bemerkenswerte Signale</p>
+        </td>
+    </tr>
+    {% for signal in report.notable_signals[:5] %}
+    <tr>
+        <td style="padding-bottom: 12px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e9ecef; border-radius: 6px; overflow: hidden;">
+                <tr>
+                    <td style="border-left: 4px solid {% if signal.priority == 'RED' %}#E53935{% elif signal.priority == 'YELLOW' %}#FDD835{% else %}#43A047{% endif %}; padding: 12px 16px;">
+                        <p style="margin: 0 0 4px 0; font-size: 14px; font-weight: 600; color: #212529;">{{ signal.title }}</p>
+                        {% if signal.competitor_name %}
+                        <span style="display: inline-block; padding: 1px 8px; background-color: #e3f2fd; color: #1565c0; font-size: 11px; font-weight: 600; border-radius: 10px; margin-bottom: 6px;">{{ signal.competitor_name }}</span>
+                        {% endif %}
+                        {% if signal.summary %}
+                        <p style="margin: 4px 0 0 0; font-size: 13px; color: #6c757d; line-height: 1.4;">{{ signal.summary }}</p>
+                        {% endif %}
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+{% endif %}
+
+<!-- Trending Categories -->
+{% if report.trending_categories %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
+    <tr>
+        <td style="padding: 16px 20px; background-color: #f8f9fa; border-radius: 6px;">
+            <p style="margin: 0 0 8px 0; font-size: 14px; font-weight: 700; color: #003366;">Trending Kategorien diese Woche</p>
+            {% for cat in report.trending_categories %}
+            <span style="display: inline-block; padding: 4px 12px; background-color: #e8eef4; color: #003366; font-size: 12px; font-weight: 500; border-radius: 14px; margin: 2px 4px 2px 0;">{{ cat }}</span>
+            {% endfor %}
+        </td>
+    </tr>
+</table>
+{% endif %}
+
+<!-- Competitor Movement -->
+{% if report.competitor_highlights %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
+    <tr>
+        <td>
+            <p style="margin: 0 0 12px 0; font-size: 14px; font-weight: 700; color: #003366;">Wettbewerber-Highlights</p>
+            {% for highlight in report.competitor_highlights %}
+            <p style="margin: 0 0 6px 0; font-size: 14px; color: #495057; line-height: 1.5; padding-left: 12px;">
+                &bull; {{ highlight }}
+            </p>
+            {% endfor %}
+        </td>
+    </tr>
+</table>
+{% endif %}
+
+<!-- Total Signal Count -->
+{% if report.total_signals is defined %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
+    <tr>
+        <td align="center" style="padding: 16px; background-color: #e8eef4; border-radius: 6px;">
+            <span style="font-size: 32px; font-weight: 700; color: #003366;">{{ report.total_signals }}</span>
+            <span style="display: block; font-size: 13px; color: #546e7a; margin-top: 4px;">Signale diese Woche</span>
+        </td>
+    </tr>
+</table>
+{% endif %}
+
+<!-- CTA -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top: 24px;">
+    <tr>
+        <td align="center">
+            <table role="presentation" cellpadding="0" cellspacing="0">
+                <tr>
+                    <td style="background-color: #003366; border-radius: 6px;">
+                        <a href="#" style="display: inline-block; padding: 12px 32px; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none;">
+                            Vollst&auml;ndigen Report in CI-MAS ansehen
+                        </a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+{% endblock %}
